@@ -1,0 +1,45 @@
+name: Build LocSourceSpoof Dylib
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'LocSourceSpoof.m'
+      - '.github/workflows/build-dylib.yml'
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile arm64 dylib for iOS
+        run: |
+          SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun --sdk iphoneos clang \
+            -arch arm64 \
+            -isysroot "$SDK_PATH" \
+            -miphoneos-version-min=14.0 \
+            -dynamiclib \
+            -fobjc-arc \
+            -O2 \
+            -framework Foundation \
+            -framework CoreLocation \
+            -install_name "@rpath/LocSourceSpoof.dylib" \
+            LocSourceSpoof.m \
+            -o LocSourceSpoof.dylib
+
+          strip -x LocSourceSpoof.dylib
+          codesign --force --sign - LocSourceSpoof.dylib
+
+      - name: Verify binary
+        run: |
+          file LocSourceSpoof.dylib
+          otool -L LocSourceSpoof.dylib
+
+      - name: Upload dylib artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocSourceSpoof-arm64
+          path: LocSourceSpoof.dylib
